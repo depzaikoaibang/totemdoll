@@ -23,11 +23,13 @@ public final class DollAnimator {
     private static final String HELLO = "yjcpmk";
     /** Only drops of at least this many blocks get the falling pose, the water splash and the "hello" wave. */
     private static final float HIGH_FALL = 3.0f;
-    private static final float JUMP_KICK = 20f, LAND_KICK = 26f, SPR_K = 240f, SPR_C = 11f;
+    /** Bounce physics: kicks in px/s, spring stiffness / damping (body: bouncy, head: lags behind the body). */
+    private static final float JUMP_KICK = 34f, LAND_KICK = 44f, BS_K = 210f, BS_C = 9f, HD_K = 150f, HD_C = 5.5f;
+    private static final float TPOSE_ARM_Z = 88f, TPOSE_ARM_X = 6f, TPOSE_TIME = 2.6f;   // T-pose gesture (cups)
     /** Fidget states of the original controller (index = Math.mod(kkvcsy + random(1..4), 5)). */
     private static final String[][] FIDGETS = {{"fdgzhe"}, {"gwsewn"}, {"yjcpmk", "inhsns"}, {"fjxbyn"}, {"bpgepc"}};
     private static final float REST_ARM_X = 78f, REST_ARM_Y = 12f;      // degrees (model space), tune to taste
-    private static final float THIGH_ARM_X = 40f, THIGH_ARM_Y = 8f;
+    private static final float THIGH_ARM_X = 18f, THIGH_ARM_Y = 6f;
     private static final float[] FADE_T = {0f, 0.0556f, 0.1111f, 0.1667f, 0.2222f, 0.2778f, 0.3333f, 0.3889f, 0.4444f, 0.5f};
     private static final float[] FADE_W = {1f, 0.99451f, 0.9561f, 0.85185f, 0.64883f, 0.35117f, 0.14815f, 0.0439f, 0.00549f, 0f};
 
@@ -66,7 +68,8 @@ public final class DollAnimator {
     private boolean wasHolding, wasAir, still, blinkEnabled = true;
     private int restMode;                 // 0 none, 1 hands on the cup rim, 2 hands on the thighs (Foot models)
     private float airTime, lastAirTime, rippleCooldown, restWeight = 1f;
-    private float fallDist, hs, hv, jumpAmt, helloTimer = -1f;   // hs / hv: spring of the head bob
+    private float fallDist, helloTimer = -1f;
+    private float bs, bv, hh, hhv;                       // body bounce spring and the (lagging) head spring
     private boolean wasGround = true, wasInWater;
     private Map<String, BoneAnim> pose = new HashMap<>();
     private float blink;
@@ -139,22 +142,22 @@ public final class DollAnimator {
 
         boolean landed = wasAir && onGround;
         boolean splashed = !wasInWater && inWater;
-        if (wasGround && air && vy > 0.05) hv += JUMP_KICK;                // take-off: the head pops up
+        if (wasGround && air && vy > 0.05) bv += JUMP_KICK;                // take-off: the doll pops up
         if (landed || splashed) {
             if (fallDist >= HIGH_FALL) impact();                           // from high up: squash + splash + hello
             else if (landed && lastAirTime > 0.2f) {                       // small hop: the head just slams down
-                hv -= LAND_KICK * Math.min(1f, 0.4f + fallDist / HIGH_FALL);
+                bv -= LAND_KICK * Math.min(1f, 0.6f + fallDist / HIGH_FALL);
             }
         }
         if (onGround || inWater) fallDist = 0f;
 
         updateFall(dt, onGround, vSpeed, inWater);
 
-        float acc = -SPR_K * hs - SPR_C * hv;                              // damped spring of the head bob
-        hv += acc * dt;
-        hs = Math.max(-2.5f, Math.min(2.5f, hs + hv * dt));
-        float smallAir = (air && !inWater && fallDist < HIGH_FALL) ? 1f : 0f;
-        jumpAmt += (smallAir - jumpAmt) * (1f - (float) Math.exp(-dt * 12f));
+        // physics: the body is a damped spring (up -> below the rim -> up a little), the head follows it with a lag
+        bv += (-BS_K * bs - BS_C * bv) * dt;
+        bs = Math.max(-3.2f, Math.min(3.2f, bs + bv * dt));
+        hhv += (-HD_K * (hh - bs) - HD_C * hhv) * dt;
+        hh = Math.max(-4.5f, Math.min(4.5f, hh + hhv * dt));
         wasAir = air;
         wasGround = onGround;
         wasInWater = inWater;
@@ -251,7 +254,8 @@ public final class DollAnimator {
         if (fidState < 0) {
             if (!ghuiex && onGround && fidTime > 1.375f) startFidget(2);
             else if (onGround && fidTime > hevgci && !fastFall) {
-                kk = (kk + 1 + rng.nextInt(4)) % 5;
+                int states = restMode == 1 ? 6 : 5;                 // state 5 = T-pose, cups only
+                kk = (kk + 1 + rng.nextInt(4)) % states;
                 startFidget(kk);
             }
         } else {
@@ -261,6 +265,7 @@ public final class DollAnimator {
     }
 
     private float fidgetLength(int idx) {
+        if (idx == 5) return TPOSE_TIME;
         float len = 0f;
         for (String n : FIDGETS[idx]) {
             BedrockAnim.Clip c = anims.clip(n);
@@ -272,6 +277,7 @@ public final class DollAnimator {
     private void startFidget(int idx) {
         fidState = idx;
         fidTime = 0f;
+        if (idx == 5) return;                                   // T-pose has no clip: see applyRest
         for (String n : FIDGETS[idx]) {
             Layer l = layer(n, false);
             if (l == null) continue;
@@ -333,30 +339,75 @@ public final class DollAnimator {
     private void applyRest(Map<String, BoneAnim> p) {
         float armActivity = 0f;
         for (Layer l : layers) if (armsFree(l.clip.name)) armActivity = Math.max(armActivity, l.weight());
-        // exact complement of the animation's weight: the arms glide between the two without passing the hanging pose
-        restWeight = restMode != 0 && !still ? 1f - clamp(armActivity, 0f, 1f) : 0f;
-        if (restWeight < 0.002f) return;
-        float w = restWeight;
+        float sinkRest = restMode != 0 && !still ? 1f - clamp(armActivity, 0f, 1f) : 0f;   // sinking only follows fall / hello
+        float tw = restMode == 1 && !still ? tposeWeight() : 0f;
+        restWeight = restMode != 0 && !still ? 1f - clamp(Math.max(armActivity, tw), 0f, 1f) : 0f;
+        if (sinkRest < 0.002f && restWeight < 0.002f && tw < 0.002f) return;
         float ax, ay, sink;
         if (restMode == 2) { ax = THIGH_ARM_X; ay = THIGH_ARM_Y; sink = 0f; }        // hands on the thighs
         else { ax = REST_ARM_X; ay = REST_ARM_Y; sink = -1.8f; }                       // hands on the cup rim
-        ax -= (restMode == 2 ? 8f : 14f) * jumpAmt;                                    // jumping: hands only dip a little
         BoneAnim root = p.computeIfAbsent("2pgdgld", n -> new BoneAnim());
-        root.ty += sink * w;
+        root.ty += sink * sinkRest;
         BoneAnim ra = p.computeIfAbsent("2pg_rightarm", n -> new BoneAnim());
-        ra.rx += ax * w; ra.ry += ay * w;
         BoneAnim la = p.computeIfAbsent("2pg_leftarm", n -> new BoneAnim());
-        la.rx += ax * w; la.ry -= ay * w;
+        ra.rx += ax * restWeight; ra.ry += ay * restWeight;
+        la.rx += ax * restWeight; la.ry -= ay * restWeight;
+        if (tw > 0.002f) {                                                             // T-pose: arms out sideways, on the rim
+            ra.rx += TPOSE_ARM_X * tw; la.rx += TPOSE_ARM_X * tw;
+            ra.rz -= TPOSE_ARM_Z * tw; la.rz += TPOSE_ARM_Z * tw;
+        }
     }
 
-    /** Head pops up when jumping, then drops down like a spring (also a small slam on landing). */
-    private void applyJump(Map<String, BoneAnim> p) {
-        if (still || Math.abs(hs) < 0.001f) return;
-        BoneAnim head = p.computeIfAbsent("2pg_head", n -> new BoneAnim());
-        head.ty += hs;
-        BoneAnim root = p.computeIfAbsent("2pgdgld", n -> new BoneAnim());
-        root.ty += hs * 0.35f;
+    /** 0..1 envelope of the T-pose gesture (ease in 0.4 s, hold, ease out 0.5 s). */
+    private float tposeWeight() {
+        if (fidState != 5) return 0f;
+        float t = fidTime;
+        float in = clamp(t / 0.4f, 0f, 1f), out = clamp((TPOSE_TIME - t) / 0.5f, 0f, 1f);
+        float x = Math.min(in, out);
+        return x * x * (3f - 2f * x);
     }
+
+    /**
+     * Jump / landing physics. The whole doll bounces (up, then a little below the rim, then up again); the head
+     * lags behind like a spring. On cups the hands mostly stay on the rim (they follow only ~35 % of the bounce);
+     * on Foot the legs move with the body.
+     */
+    private void applyJump(Map<String, BoneAnim> p) {
+        if (still || (Math.abs(bs) < 0.001f && Math.abs(hh) < 0.001f)) return;
+        BoneAnim root = p.computeIfAbsent("2pgdgld", n -> new BoneAnim());
+        root.ty += bs;
+        BoneAnim head = p.computeIfAbsent("2pg_head", n -> new BoneAnim());
+        head.ty += (hh - bs) * 1.5f;
+        if (restMode == 1) {
+            float counter = -bs * 0.65f / 0.9f;                  // keep the hands on the rim (root scale is 0.9)
+            p.computeIfAbsent("2pg_rightarm", n -> new BoneAnim()).ty += counter;
+            p.computeIfAbsent("2pg_leftarm", n -> new BoneAnim()).ty += counter;
+        }
+    }
+
+    /** Vertical offset of the Foot legs: they hang about 1 px below the body instead of overlapping it. */
+    public static final float FOOT_TY = 8.8f;
+
+    /**
+     * Pose map for the Foot legs geometry: legs point forward (the doll sits), hang a little below the body and keep
+     * up with a leaning body. Used by the in-game renderer and the preview.
+     */
+    public static Map<String, BoneAnim> footPose(Map<String, BoneAnim> pose) {
+        Map<String, BoneAnim> fm = new HashMap<>(pose);
+        BoneAnim fb = new BoneAnim();
+        fb.ry = 180f;
+        fb.ty = FOOT_TY;
+        BoneAnim body = pose.get("2pg_body");
+        if (body != null) {                       // a rotation of the parent frame passes through the 180 degree turn
+            fb.rx = -body.rx;
+            fb.rz = body.rz;
+        }
+        fm.put("foot", fb);
+        return fm;
+    }
+
+    /** For tests / debugging: -1 = none, 0..4 = pack fidgets, 5 = T-pose gesture. */
+    public int fidgetState() { return fidState; }
 
     /** For tests / debugging: names of the clips currently playing. */
     public String active() {

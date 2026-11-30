@@ -40,10 +40,12 @@ alex.png hoac steve.png roi thay file (trong jar bang 7-Zip, hoac dung resource 
 
 ## Animation (port tu animation controller cua goi Bedrock)
 - Cam Totem len tay: nho len khoi xo (drssdv), sau ~1.4s vay tay.
-- Nhay nhe / xuong cau thang / roi duoi 3 block: chi nhun dau len roi dap xuong nhu lo xo, tay ha xuong mot it
-  (khong thut vao, khong gio len), KHONG co nuoc bat len.
+- Nhay / roi thap (duoi 3 block) / xuong cau thang: ca doll nay len, chim xuong duoi mieng xo mot chut, roi nay len lai
+  nhu lo xo; dau nay tre hon than (vat ly). Tay van de tren mep xo (chi di theo ~35% cu nay). KHONG co nuoc bat len.
 - Roi tu 3 block tro len (xuong dat hoac xuong nuoc): gio hai tay chu V khi dang roi; cham dat/cham nuoc: nen xuong +
   nuoc bat len trong coc + vay tay chao (hello).
+- Doi khi (xo/coc): xoe hai tay sang hai ben kieu chu T, tay nam sat mep xo; hoac hello.
+- Foot: chan huong ve phia truoc, tach khoi than khoang 1px, chan di theo than khi than nghieng; tay chong len dui.
 - Totem no (totem pop): doll mac dinh duoc xoay 180 do de khong bi nguoc dau (View: Totem Pop / Frame,
   co nut Flip upside down).
 - Tay luon dat 24/7: o xo/coc chong hai tay len mep, o Foot chong tay len dui. CHI khi roi (gio chu V) va vay tay

@@ -86,12 +86,8 @@ public final class DollSpecialRenderer implements SpecialModelRenderer<Boolean> 
             if (cfg.isFoot()) {
                 draw(collector, ps, doll, pose, cfg.layer3d, skin, light, overlay);
                 boolean wide = cfg.model.equals("foot_wide");
-                Map<String, DollModel.BoneAnim> fm = new HashMap<>(pose);
-                DollModel.BoneAnim fb = new DollModel.BoneAnim();
-                fb.ry = 180f;                      // legs point forward (the doll sits), not backward
-                fb.ty = 11.2f;                     // hips right under the body
-                fm.put("foot", fb);
-                draw(collector, ps, model(wide ? "foot_steve" : "foot_alex", null), fm, false, wide ? STEVE : ALEX, light, overlay);
+                draw(collector, ps, model(wide ? "foot_steve" : "foot_alex", null), DollAnimator.footPose(pose), false,
+                    wide ? STEVE : ALEX, light, overlay);
             } else {
                 Identifier cupTex = cupTextures.computeIfAbsent(cfg.model,
                     n -> Identifier.fromNamespaceAndPath("totemdoll", "textures/entity/" + n + ".png"));

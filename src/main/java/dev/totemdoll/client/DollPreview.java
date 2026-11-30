@@ -112,10 +112,7 @@ public final class DollPreview {
             d.model = model(cfg.slim ? "alex" : "steve", skin); d.pose = pose; d.layer3d = cfg.layer3d; d.tex = skin;
             parts.add(d);
             boolean wide = cfg.model.equals("foot_wide");
-            Map<String, DollModel.BoneAnim> fm = new HashMap<>(pose);
-            DollModel.BoneAnim fb = new DollModel.BoneAnim();
-            fb.ry = 180f; fb.ty = 11.2f;
-            fm.put("foot", fb);
+            Map<String, DollModel.BoneAnim> fm = DollAnimator.footPose(pose);
             Part f = new Part();
             f.model = model(wide ? "foot_steve" : "foot_alex", null); f.pose = fm; f.tex = wide ? STEVE : ALEX;
             parts.add(f);
