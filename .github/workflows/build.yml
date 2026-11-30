@@ -10,11 +10,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-<<<<<<< HEAD
-          java-version: 25
-=======
           java-version: '25'
->>>>>>> ffb58fe455f6705c2f681eed1a0561407be46ecd
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: current
